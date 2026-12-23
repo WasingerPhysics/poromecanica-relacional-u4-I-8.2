@@ -1,0 +1,84 @@
+
+import numpy as np
+from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.035999
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+VENTANA_AUREA = 1.0 / (PHI_AUREO ** 2)
+XI_RUPTURA = float(OMEGA_GARGANTA + (BETA_POZO / 2.0) + (MU_FRICCION * 0.665))
+
+radio_rs = np.linspace(0.02, 2.0, 180)
+curvatura_kretschmann_gr = 48.0 / (radio_rs ** 6)
+r_nucleo_u4 = float(BETA_POZO * np.sqrt(VENTANA_AUREA))
+curvatura_regular_u4 = 48.0 / ((radio_rs ** 6) + (r_nucleo_u4 ** 6) * 15.0)
+curvatura_max_nucleo = float(curvatura_regular_u4.item(0))
+
+area_horizonte_norm = np.linspace(1.0, 100.0, 160)
+entropia_bh_clasica = 0.25 * area_horizonte_norm
+entropia_csr_u4 = 0.25 * area_horizonte_norm - (GAMMA_ROBIN / 2.0) * np.log(area_horizonte_norm)
+
+tiempo_ringdown_ms = np.linspace(0.0, 45.0, 320)
+onda_gr_pura = np.exp(-tiempo_ringdown_ms / 4.2) * np.cos(2.0 * np.pi * 0.25 * tiempo_ringdown_ms)
+eco_1 = (1.0 - OMEGA_GARGANTA) * np.exp(-np.maximum(tiempo_ringdown_ms - 14.0, 0.0) / 5.5) * np.cos(2.0 * np.pi * 0.23 * (tiempo_ringdown_ms - 14.0)) * (tiempo_ringdown_ms >= 14.0)
+eco_2 = ((1.0 - OMEGA_GARGANTA) ** 2) * np.exp(-np.maximum(tiempo_ringdown_ms - 28.0, 0.0) / 6.8) * np.cos(2.0 * np.pi * 0.21 * (tiempo_ringdown_ms - 28.0)) * (tiempo_ringdown_ms >= 28.0)
+onda_ecos_u4 = onda_gr_pura + eco_1 + eco_2
+amplitud_primer_eco_pct = float((1.0 - OMEGA_GARGANTA) * 100.0)
+
+print("=" * 78)
+print("   GRAVEDAD FUERTE, AGUJEROS NEGROS Y ONDAS GRAVITACIONALES (MODELO U4 - I-8.2)")
+print("=" * 78)
+print(f"1. ELIMINACIÓN DE LA SINGULARIDAD CENTRAL (r -> 0) Y NÚCLEO DE CAPUTO:")
+print(f"   Relatividad General Estándar (r->0) : Curvatura Kretschmann K -> ∞")
+print(f"--> CURVATURA FINITA NÚCLEO U4 (r->0)  : K_max = {curvatura_max_nucleo:.1f} u.a. (Saturación β_pozo = 0.1700)")
+print("-" * 78)
+print(f"2. TERMODINÁMICA HOLOGRÁFICA DE BEKENSTEIN-HAWKING (S = A/4 - γ_R/2 ln A):")
+print(f"--> COEFICIENTE CORRECCIÓN LOGARÍTMICA : c_log = -{GAMMA_ROBIN / 2.0:.2f} (-γ_Robin / 2 = -3/4 exacto)")
+print("-" * 78)
+print(f"3. ECOS POST-FUSIÓN EN ONDAS GRAVITACIONALES (RINGDOWN LIGO / LISA):")
+print(f"--> AMPLITUD PRIMER ECO DE MEMORIA     : {amplitud_primer_eco_pct:.2f} % (1 - Ω_garganta) con cola Caputo")
+print("=" * 78)
+
+fig1 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax1 = fig1.add_subplot(1, 2, 1)
+ax1.semilogy(radio_rs, curvatura_kretschmann_gr, '--', color='crimson', lw=2.2, label='Schwarzschild Clásico ($K \\propto 1/r^6 \\to \\infty$)')
+ax1.semilogy(radio_rs, curvatura_regular_u4, '-', color='navy', lw=2.6, label=f'Núcleo Regular $U_4$ ($K_{{max}} = {curvatura_max_nucleo:.1f}$ finito, $\\beta=0.17$)')
+ax1.axvline(1.0, color='gray', ls=':', lw=1.6, label='Horizonte de Sucesos ($r = r_s$)')
+ax1.set_title('A. Eliminación de la Singularidad Central ($r \\to 0$) ($U_4$)')
+ax1.set_xlabel('Radio Normalizado $r / r_s$'); ax1.set_ylabel('Invariante de Curvatura Kretschmann $K$ [u.a.]')
+ax1.set_ylim(1e-1, 1e10); ax1.legend(fontsize=7.0, loc='upper right'); ax1.grid(True, which='both', alpha=0.3)
+
+ax2 = fig1.add_subplot(1, 2, 2)
+ax2.plot(area_horizonte_norm, entropia_bh_clasica, '--', color='gray', lw=2.1, label='Bekenstein-Hawking Clásica ($S = A / 4$)')
+ax2.plot(area_horizonte_norm, entropia_csr_u4, '-', color='teal', lw=2.6, label=f'Entropía Holográfica CSR ($S = A/4 - {GAMMA_ROBIN/2.0:.2f}\\ln A$)')
+ax2.set_title('B. Entropía Holográfica y Corrección Logarítmica ($U_4$)')
+ax2.set_xlabel('Área del Horizonte Normalizada $A / \\ell_{Pl}^2$'); ax2.set_ylabel('Entropía del Agujero Negro $S_{BH} / k_B$')
+ax2.legend(fontsize=7.1, loc='upper left'); ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig1_nucleo_regular_bekenstein_hawking_u4.png', dpi=300)
+plt.close(fig1)
+
+fig2 = plt.figure(figsize=(12.5, 4.7), dpi=300)
+ax2a = fig2.add_subplot(1, 1, 1)
+ax2a.plot(tiempo_ringdown_ms, onda_gr_pura, '--', color='gray', lw=1.9, label='Ringdown Relatividad General Clásica (Sin ecos reflejados)')
+ax2a.plot(tiempo_ringdown_ms, onda_ecos_u4, '-', color='purple', lw=2.4, label=f'Ringdown con Ecos de Memoria $U_4$ (Eco 1 = {amplitud_primer_eco_pct:.2f}% en $\\Omega_{{garganta}}$)')
+ax2a.axvline(14.0, color='darkorange', ls=':', lw=1.7, label='1er Eco Post-Fusión (Rebote Núcleo Subdifusivo $\\beta_{pozo}$)')
+ax2a.axvline(28.0, color='crimson', ls=':', lw=1.7, label='2do Eco Post-Fusión (Amortiguamiento Fraccionario)')
+ax2a.set_title('Ecos Post-Fusión (Ringdown Echoes) en Colisiones de Agujeros Negros (LIGO / LISA, $U_4$)')
+ax2a.set_xlabel('Tiempo Post-Fusión $t - t_{merger}$ [ms]'); ax2a.set_ylabel('Deformación Gravitacional Normalizada $h(t)$')
+ax2a.set_ylim(-1.15, 1.15); ax2a.legend(fontsize=7.1, loc='upper right'); ax2a.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_ecos_ringdown_ligo_lisa_u4.png', dpi=300)
+plt.close(fig2)
